@@ -51,6 +51,21 @@
     "source": "public/favicon.ico",
     "sha256": "493fe169935da70ec2b4717565c09b68510060533e56d6a9837c8b18fdb9d0c5"
   },
+  "shared/network-report-summary.ts": {
+    "source": "src/features/veille/inventory/network-report-summary.ts",
+    "sourceSha256": "1e5860c1a0ebc571adcdffe47dd9463daf51d231fc007495a85fb33a981cd6df",
+    "sha256": "1e5860c1a0ebc571adcdffe47dd9463daf51d231fc007495a85fb33a981cd6df"
+  },
+  "shared/network-summary-locales.ts": {
+    "source": "src/features/veille/inventory/network-summary-locales.ts",
+    "sourceSha256": "df2ee7ad9976155c8a1bce34853746d7a73c7a14709fdec9c2c20b5a2f53aebd",
+    "sha256": "df2ee7ad9976155c8a1bce34853746d7a73c7a14709fdec9c2c20b5a2f53aebd"
+  },
+  "shared/NetworkReportSummary.tsx": {
+    "source": "src/features/veille/inventory/NetworkReportSummary.tsx",
+    "sourceSha256": "bc8e714861a50e631e3392f4b00c0c70633ce0b8e526bedbee973102e0bbd0b8",
+    "sha256": "bc8e714861a50e631e3392f4b00c0c70633ce0b8e526bedbee973102e0bbd0b8"
+  },
   "shared/report-json.ts": {
     "source": "src/features/veille/inventory/report-json.ts",
     "sourceSha256": "14132c7eefcca78fbc0e999602f1f1061cf4ec3f44bb67048c286d6337730a5f",

@@ -1,9 +1,9 @@
 {
   "name": "cyber-skill-inventory-desktop",
   "productName": "Cyber-Skill Collector",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "private": true,
-  "description": "Collecteur local s\u00e9curis\u00e9 Cyber-Skill",
+  "description": "Collecteur local sécurisé Cyber-Skill",
   "author": {
     "name": "Cyber-Skill",
     "email": "no-reply@cyber-skill.com"
@@ -67,7 +67,12 @@
       "icon": "assets/icon-512.png",
       "identity": "-",
       "strictVerify": true,
-      "signIgnore": ["/Contents/Resources/network-runtime(?:/|$)"]
+      "signIgnore": [
+        "/Contents/Resources/network-runtime(?:/|$)"
+      ],
+      "extendInfo": {
+        "NSLocalNetworkUsageDescription": "Cyber-Skill interroge uniquement les équipements du périmètre autorisé par votre organisation, en SNMPv3 chiffré et en lecture seule, après votre confirmation."
+      }
     },
     "win": {
       "target": [
