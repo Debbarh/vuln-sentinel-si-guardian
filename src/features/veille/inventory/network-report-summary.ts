@@ -7,6 +7,8 @@ export type NetworkDeviceSummary = {
 const object = (value: unknown): Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 export function networkIdentityText(value: unknown): string | null {
   if (typeof value !== 'string' || value.includes('[REDACTED]')) return null;
+  // SNMP text is untrusted: strip controls before displaying a device identity.
+  // eslint-disable-next-line no-control-regex
   return value.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]/g, '').trim().slice(0, 250) || null;
 }
 export function summarizeNetworkReport(report: unknown): NetworkDeviceSummary | null {

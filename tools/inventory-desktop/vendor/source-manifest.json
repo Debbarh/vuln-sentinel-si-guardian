@@ -53,8 +53,8 @@
   },
   "shared/network-report-summary.ts": {
     "source": "src/features/veille/inventory/network-report-summary.ts",
-    "sourceSha256": "1e5860c1a0ebc571adcdffe47dd9463daf51d231fc007495a85fb33a981cd6df",
-    "sha256": "1e5860c1a0ebc571adcdffe47dd9463daf51d231fc007495a85fb33a981cd6df"
+    "sourceSha256": "a4dd77c1b45871ac51e5ed1a31f1126ffa6a3908714d562138f5e83489e6881d",
+    "sha256": "a4dd77c1b45871ac51e5ed1a31f1126ffa6a3908714d562138f5e83489e6881d"
   },
   "shared/network-summary-locales.ts": {
     "source": "src/features/veille/inventory/network-summary-locales.ts",

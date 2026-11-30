@@ -1,3 +1,4 @@
 @import './base.css';
 @source './';
 @source '../vendor';
+@source '../shared';
