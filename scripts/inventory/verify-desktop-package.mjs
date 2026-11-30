@@ -1,4 +1,5 @@
 import{createRequire}from'node:module';import{createHash}from'node:crypto';import{fileURLToPath}from'node:url';import path from'node:path';import fs from'node:fs';
+import {verifyMacBundle,verifyMacInstaller} from './mac-package-integrity.mjs';
 const root=fileURLToPath(new URL('../../',import.meta.url)),desktop=path.join(root,'tools/inventory-desktop'),release=path.join(desktop,'release'),require=createRequire(path.join(desktop,'package.json'));
 const{getCurrentFuseWire,FuseV1Options}=require('@electron/fuses'),asar=require('@electron/asar');
 const expected={RunAsNode:48,EnableCookieEncryption:49,EnableNodeOptionsEnvironmentVariable:48,EnableNodeCliInspectArguments:48,EnableEmbeddedAsarIntegrityValidation:49,OnlyLoadAppFromAsar:49};
@@ -26,4 +27,11 @@ for(const[file,pin]of Object.entries(networkManifest.files)){
  if(!file||path.isAbsolute(file)||file.includes('\\')||file.split('/').some(p=>!p||p==='..'||p==='.')||!/^[a-f0-9]{64}$/.test(pin))throw Error('Invalid network resource path');
  const actual=path.join(resources,'network-runtime',file);if(!fs.lstatSync(actual).isFile()||fs.lstatSync(actual).isSymbolicLink()||await hash(actual)!==pin)throw Error('Network resource differs: '+file);
 }
-const proof={channel:'preview',version:JSON.parse(fs.readFileSync(path.join(desktop,'package.json'),'utf8')).version,sourceCommit:process.env.GITHUB_SHA??null,qualifiedRuntime:native.runtime,nativeChecks:native.checks,packagedFilesVerified:verified,productionFusesVerified:true,qaExcluded:true,thirdPartyLicencesIncluded:true,notarized:false,localGenerationQualified:true,glpiVersion:glpi.glpi,automaticCollection:true,networkDiscoveryQualified:true,reassociationQualified:true,recoveryExportQualified:true,snmpRuntimeManifestSha256:snmp.runtimeManifestSha256,actualCustomerRequests:0,fixtureNetworkOnly:true,artifacts};fs.writeFileSync(path.join(release,'qualification.json'),JSON.stringify(proof,null,2)+'\n');fs.writeFileSync(path.join(release,'SHA256SUMS'),Object.entries(artifacts).map(([name,sha])=>sha+'  '+name).join('\n')+'\n');console.log(JSON.stringify(proof));
+let macIntegrity;
+if(process.platform==='darwin'){
+ const options={version,bundleId:'com.cyber-skill.inventory.collector',manifest:networkManifest};
+ const bundle=verifyMacBundle(binary,options);
+ const installers=Object.keys(artifacts).map(name=>verifyMacInstaller(path.join(release,name),bundle,options));
+ macIntegrity={bundle,installers,developerIdSigned:false,notarized:false};
+}
+const proof={macIntegrity,channel:'preview',version:JSON.parse(fs.readFileSync(path.join(desktop,'package.json'),'utf8')).version,sourceCommit:process.env.GITHUB_SHA??null,qualifiedRuntime:native.runtime,nativeChecks:native.checks,packagedFilesVerified:verified,productionFusesVerified:true,qaExcluded:true,thirdPartyLicencesIncluded:true,notarized:false,localGenerationQualified:true,glpiVersion:glpi.glpi,automaticCollection:true,networkDiscoveryQualified:true,reassociationQualified:true,recoveryExportQualified:true,snmpRuntimeManifestSha256:snmp.runtimeManifestSha256,actualCustomerRequests:0,fixtureNetworkOnly:true,artifacts};fs.writeFileSync(path.join(release,'qualification.json'),JSON.stringify(proof,null,2)+'\n');fs.writeFileSync(path.join(release,'SHA256SUMS'),Object.entries(artifacts).map(([name,sha])=>sha+'  '+name).join('\n')+'\n');console.log(JSON.stringify(proof));

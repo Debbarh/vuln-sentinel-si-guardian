@@ -1,9 +1,12 @@
 name: Inventory desktop preview qualification
 on:
+  push:
+    branches: ['collector/macos-integrity-*']
   pull_request:
     paths:
       - 'tools/inventory-desktop/**'
       - 'scripts/inventory/*desktop*'
+      - 'scripts/inventory/mac-package-integrity*'
       - '.github/workflows/inventory-desktop.yml'
   workflow_dispatch:
 concurrency:
@@ -36,6 +39,8 @@ jobs:
             tools/inventory-desktop/package-lock.json
       - run: npm ci --ignore-scripts --prefix tools/inventory-desktop
       - run: node tools/inventory-desktop/node_modules/electron/install.js
+      - if: runner.os == 'macOS'
+        run: node --test scripts/inventory/mac-package-integrity.test.mjs
       - run: python scripts/inventory/restore-snmp-runtime.py
         env:
           GH_TOKEN: ${{ github.token }}
@@ -70,12 +75,19 @@ jobs:
             node tools/inventory-desktop/qa/check-native.mjs
           '
       - run: npm audit --prefix tools/inventory-desktop --audit-level=moderate
-      - run: node tools/inventory-desktop/node_modules/electron-builder/cli.js --projectDir tools/inventory-desktop --${{ matrix.target }} --publish never
-      - run: node scripts/inventory/verify-desktop-package.mjs
-      - run: python scripts/inventory/test-desktop-transfer.py
+      # electron-builder deliberately skips macOS signing on pull requests.
+      # Never distribute those unsealed bundles. Only trusted branch builds or
+      # workflow_dispatch can produce macOS installers; no signing secrets on PRs.
+      - if: runner.os != 'macOS' || github.event_name != 'pull_request'
+        run: node tools/inventory-desktop/node_modules/electron-builder/cli.js --projectDir tools/inventory-desktop --${{ matrix.target }} --publish never
+      - if: runner.os != 'macOS' || github.event_name != 'pull_request'
+        run: node scripts/inventory/verify-desktop-package.mjs
+      - if: runner.os != 'macOS' || github.event_name != 'pull_request'
+        run: python scripts/inventory/test-desktop-transfer.py
       - if: runner.os == 'Windows'
         run: python scripts/inventory/prepare-desktop-transfer.py
-      - uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
+      - if: runner.os != 'macOS' || github.event_name != 'pull_request'
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5
         with:
           name: collector-preview-${{ matrix.target }}
           retention-days: 14
