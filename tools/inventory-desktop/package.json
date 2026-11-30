@@ -51,7 +51,8 @@
       "package.json"
     ],
     "directories": {
-      "output": "release"
+      "output": "release",
+      "buildResources": "assets"
     },
     "artifactName": "Cyber-Skill-Collector-${version}-${os}-${arch}.${ext}",
     "publish": null,
@@ -66,8 +67,6 @@
       "icon": "assets/icon-512.png",
       "identity": "-",
       "strictVerify": true,
-      "entitlements": "assets/entitlements.mac.plist",
-      "entitlementsInherit": "assets/entitlements.mac.plist",
       "signIgnore": ["/Contents/Resources/network-runtime(?:/|$)"]
     },
     "win": {
