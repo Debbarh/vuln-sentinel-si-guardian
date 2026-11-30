@@ -30,6 +30,16 @@ Une coupure conserve le lot chiffré avec le même UUID, hash et numéro de séq
 
 La signature ad hoc macOS sert aux tests internes. Une identité de signature stable et la qualification de mise à jour sont nécessaires pour une diffusion publique régulière et une continuité fiable des droits Keychain.
 
+### Intégrité macOS — correctif 0.4.3
+
+Les paquets macOS 0.4.2 issus des pull requests n'ont pas de sceau de ressources valide : electron-builder ignore intentionnellement la signature dans ce contexte. Ils ne doivent pas être installés. Le message « endommagé » ne se corrige pas en désactivant Gatekeeper ou en supprimant la quarantaine.
+
+Les installateurs macOS sont désormais construits uniquement par un lancement manuel du workflow ou un push sur la branche de correctif `collector/macos-integrity-*`. Les PR conservent les recettes natives, mais ne distribuent aucun installateur macOS. Aucun secret de signature n'est exposé aux PR. La version 0.4.3 signe les bundles ad hoc avec le runtime renforcé et les droits nécessaires à Electron ; les binaires SNMP déjà signés sont préservés pour respecter leurs empreintes épinglées.
+
+Avant qualification, `mac-package-integrity.mjs` exige un sceau de ressources, une signature `codesign --verify --deep --strict`, le bon identifiant/version et les empreintes du moteur réseau. Il recommence sur l'application extraite du ZIP et sur celle du DMG monté en lecture seule, puis compare les binaires, l'ASAR et les sceaux. Un paquet absent, altéré ou sans signature valide bloque la qualification. Les régressions utilisent uniquement un bundle synthétique, sans exécuter son binaire ni interroger un équipement.
+
+Ces contrôles prouvent l'intégrité du paquet, pas sa reconnaissance par Apple. La préversion reste sans Developer ID et sans notarisation ; aucun certificat n'est inventé, et aucune acceptation Gatekeeper automatique n'est fournie. Ne pas présenter ce correctif comme une distribution Apple notarifiée.
+
 ## Construction et qualification développeur
 
 Le paquet possède son propre verrou npm. Il se construit sans installer les dépendances de l’application web :
