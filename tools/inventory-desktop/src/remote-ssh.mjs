@@ -25,7 +25,7 @@ export async function openRemoteSshBridge(target,profile,signal){
    if(started){socket.destroy();return;}bytes+=chunk.length;if(bytes>16388){socket.destroy();return;}buffer=Buffer.concat([buffer,chunk]);if(buffer.length<4)return;
    const size=buffer.readUInt32BE(0);if(size>16384||size<2){socket.destroy();return;}if(buffer.length<size+4)return;
    let request;try{request=JSON.parse(buffer.subarray(4).toString('utf8'));}catch{socket.destroy();return;}started=true;buffer.fill(0);
-   if(bytes!==size+4||!request||Object.keys(request).sort().join(',')!=='command,token'||typeof request.token!=='string'||request.token.length!==token.length||!timingSafeEqual(Buffer.from(request.token),Buffer.from(token))||typeof request.command!=='string'||Buffer.byteLength(request.command)>8192||request.command.includes('\0')||busy||closed||++count>2000){socket.destroy();return;}
+   if(bytes!==size+4||!request||Object.keys(request).sort().join(',')!=='command,token'||typeof request.token!=='string'||!/^[a-f0-9]{64}$/.test(request.token)||!timingSafeEqual(Buffer.from(request.token),Buffer.from(token))||typeof request.command!=='string'||Buffer.byteLength(request.command)>8192||request.command.includes('\0')||busy||closed||++count>2000){socket.destroy();return;}
    busy=true;
    client.exec('LANG=C '+request.command,{pty:false},(error,channel)=>{
     if(error){busy=false;frame(socket,{status:1,stdout:''});return;}

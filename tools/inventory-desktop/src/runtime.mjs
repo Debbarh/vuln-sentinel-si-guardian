@@ -69,7 +69,7 @@ export async function startApplication({dataDirectory,crypto,http,dialogs=dialog
   discoverRemote:async(...args)=>{
    if(args.length!==1||!Object.hasOwn(remoteLocales,args[0]))fail('invalid_arguments');if(!localGlpi.supported())fail('glpi_platform');const text=remoteLocales[args[0]],m=await remoteDiscovery.authority(),r=await engine.record();
    if(m.summary(engine.clock(),engine.monotonic(),r.remoteProfiles).status!=='ready')fail('mandate_required');
-   const result=await dialogs.showMessageBox(window,{type:'warning',message:text.confirmRun,detail:text.detail+'\n\n'+m.targets.map(t=>t.address+':'+t.port+' · '+t.protocol.toUpperCase()).join('\n'),buttons:[text.cancel,text.accept],defaultId:0,cancelId:0,noLink:true});if(result.response!==1)return null;
+   const result=await dialogs.showMessageBox(window,{type:'warning',message:text.confirmRun,detail:text.detail+'\n\n'+m.targets.map(t=>t.address+':'+t.port+' · '+t.protocol.toUpperCase()+' · '+text.profile+': '+t.credential_ref+(t.protocol==='winrm'?' · TLS: '+(t.tls_name||t.address):'')).join('\n'),buttons:[text.cancel,text.accept],defaultId:0,cancelId:0,noLink:true});if(result.response!==1)return null;
    try{await remoteDiscovery.step(m,{consent:true});return snapshot();}finally{if(quitting)app.quit();}
   },
   fetchMandate:async(...args)=>{noArgs(args);return engine.fetchMandate();},

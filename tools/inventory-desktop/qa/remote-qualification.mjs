@@ -1,4 +1,5 @@
 // Actual pinned GLPI adapter + synthetic loopback SSH/WinRM. No customer or host inventory.
+import net from 'node:net';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import assert from 'node:assert/strict';import {createHash} from 'node:crypto';
 import {LocalGlpi,collectionEnvironment,runBounded} from '../src/glpi-local.mjs';
 import {openRemoteSshBridge} from '../src/remote-ssh.mjs';
@@ -26,6 +27,8 @@ try{
  await assert.rejects(openRemoteSshBridge(target,{...profile,host_key:profile.host_key.slice(0,-20)+'A'.repeat(20)}),/remote_host_key/);assert.equal(ssh.audit.auth,0);
  await assert.rejects(openRemoteSshBridge(target,{...profile,password:'INCORRECT-FIXTURE-PASSWORD'}),/remote_auth/);
  const bridge=await openRemoteSshBridge(target,profile);let report;
+ const beforeUnauthorized=ssh.audit.commands.length;await new Promise((resolve,reject)=>{const socket=net.connect(bridge.parameters.port,'127.0.0.1',()=>{const body=Buffer.from(JSON.stringify({token:'é'.repeat(64),command:'hostname'})),header=Buffer.alloc(4);header.writeUInt32BE(body.length);socket.write(Buffer.concat([header,body]));});socket.on('error',reject);socket.on('close',resolve);socket.setTimeout(3000,()=>{socket.destroy();reject(Error('Unauthorised bridge client was not closed'));});});assert.equal(ssh.audit.commands.length,beforeUnauthorized);
+
  try{const bytes=await invoke(target,{protocol:'ssh',username:profile.username,password:''},bridge.parameters);report=JSON.parse(bytes);bytes.fill(0);assert.equal(bridge.healthy(),true);}finally{bridge.close();}
  assert.equal(report.content.hardware.name,'DELL-SYNTHETIC');assert.ok(report.content.softwares.some(s=>s.name==='firefox'&&s.version==='140.0-fixture'));assert.equal(report.deviceid,`cyber-skill-remote-${id}-${tid}`);
  const cert=path.join(work,'fixture-cert.pem'),key=path.join(work,'fixture-key.pem');await runBounded('openssl',['req','-x509','-newkey','rsa:3072','-sha256','-nodes','-keyout',key,'-out',cert,'-days','2','-subj','/CN=fixture.test.invalid','-addext','subjectAltName=DNS:fixture.test.invalid'],{cwd:work,env:{...runtime,PATH:process.env.PATH},capture:false});
@@ -34,7 +37,7 @@ try{
  const windows=await invoke({...wt,tls_name:'fixture.test.invalid'},wp);report=JSON.parse(windows);windows.fill(0);assert.equal(report.content.hardware.name,'DELL-WINDOWS-FIXTURE');assert.equal(report.content.bios.smanufacturer,'Dell Inc.');assert.equal(report.content.bios.smodel,'OptiPlex Fixture');
  const before=winrm.audit.requests;winrm.redirectTo('http://127.0.0.1:1/forbidden');await assert.rejects(invoke({...wt,tls_name:'fixture.test.invalid'},wp),/remote_unavailable/);assert.equal(winrm.audit.requests,before+1);
  const sources=['src/glpi-local.mjs','src/glpi-remote-runner.pl','src/remote-ssh.mjs','src/remote-discovery.mjs','src/remote-mandate.mjs'];
- const proof={passed:true,platform:process.platform,arch:process.arch,sshSoftwareDetected:true,winrmMachineIdentified:true,hostKeyVerifiedBeforeAuth:true,tlsNameVerifiedBeforeAuth:true,redirectBlocked:true,customerRequests:0,targetsLoopbackOnly:true,sourceHashes:Object.fromEntries(sources.map(p=>[p,createHash('sha256').update(fs.readFileSync(path.join(repo,'tools/inventory-desktop',p))).digest('hex')]))};
+ const proof={passed:true,platform:process.platform,arch:process.arch,sshSoftwareDetected:true,winrmMachineIdentified:true,loopbackRejectsUnauthenticatedClients:true,hostKeyVerifiedBeforeAuth:true,tlsNameVerifiedBeforeAuth:true,redirectBlocked:true,customerRequests:0,targetsLoopbackOnly:true,sourceHashes:Object.fromEntries(sources.map(p=>[p,createHash('sha256').update(fs.readFileSync(path.join(repo,'tools/inventory-desktop',p))).digest('hex')]))};
  fs.mkdirSync('.codex/artifacts/cyber-skill/desktop-client',{recursive:true});fs.writeFileSync('.codex/artifacts/cyber-skill/desktop-client/remote-qa.json',JSON.stringify(proof,null,2)+'\n');console.log(JSON.stringify(proof));
 }finally{ssh?.close();winrm?.close();fs.rmSync(directory,{recursive:true,force:true,maxRetries:5,retryDelay:100});}
 
