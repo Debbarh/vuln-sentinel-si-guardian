@@ -1,11 +1,11 @@
-import{createRequire}from'node:module';import{createHash}from'node:crypto';
+import{createRequire,builtinModules}from'node:module';import{createHash}from'node:crypto';
 import{join,dirname,isAbsolute}from'node:path';import{fileURLToPath,pathToFileURL}from'node:url';import{mkdirSync,copyFileSync,readFileSync,writeFileSync,existsSync}from'node:fs';
 const root=fileURLToPath(new URL('../../',import.meta.url)),desktop=join(root,'tools/inventory-desktop'),out=join(desktop,'build');mkdirSync(out,{recursive:true});
 const require=createRequire(join(desktop,'package.json'));const{build}=await import(pathToFileURL(require.resolve('vite')).href);const{default:tailwind}=await import(pathToFileURL(require.resolve('@tailwindcss/vite')).href);
 function packageDirectory(name){const direct=join(desktop,'node_modules',name);if(existsSync(join(direct,'package.json')))return direct;let directory=dirname(require.resolve(name));while(true){const file=join(directory,'package.json');if(existsSync(file)&&JSON.parse(readFileSync(file,'utf8')).name===name)return directory;if(dirname(directory)===directory)throw Error('Package not found: '+name);directory=dirname(directory);}}
 const lossless=packageDirectory('lossless-json'),license=readFileSync(join(lossless,'LICENSE.md'),'utf8');
-const mainBuild=await build({configFile:false,css:{postcss:{plugins:[]}},root:desktop,resolve:{alias:{'lossless-json':join(lossless,'lib/esm/index.js')}},publicDir:false,logLevel:'warn',build:{target:'es2022',minify:false,outDir:out,emptyOutDir:true,lib:{entry:join(desktop,'src/runtime.mjs'),formats:['cjs'],fileName:()=> 'runtime.cjs'},rolldownOptions:{platform:'node',external:id=>id==='electron'||id.startsWith('node:'),output:{banner:'/*! Bundled lossless-json 4.3.4 (MIT).\n'+license+'\n*/'}}}});
-for(const f of ['main.cjs','preload.cjs','glpi-runner.pl'])copyFileSync(join(desktop,'src',f),join(out,f));
+const mainBuild=await build({configFile:false,css:{postcss:{plugins:[]}},root:desktop,resolve:{alias:{'lossless-json':join(lossless,'lib/esm/index.js')}},publicDir:false,logLevel:'warn',build:{target:'es2022',minify:false,outDir:out,emptyOutDir:true,lib:{entry:join(desktop,'src/runtime.mjs'),formats:['cjs'],fileName:()=> 'runtime.cjs'},rolldownOptions:{platform:'node',external:id=>id==='electron'||id.startsWith('node:')||builtinModules.includes(id)||id==='cpu-features'||id.endsWith('.node'),output:{banner:'/*! Bundled lossless-json 4.3.4 (MIT).\n'+license+'\n*/'}}}});
+for(const f of ['main.cjs','preload.cjs','glpi-runner.pl','glpi-remote-runner.pl'])copyFileSync(join(desktop,'src',f),join(out,f));
 copyFileSync(join(desktop,'licenses/GLPI-Agent-GPL-2.0.txt'),join(out,'LICENSE-GLPI-Agent.txt'));
 copyFileSync(join(desktop,'assets/icon-512.png'),join(out,'tray.png'));
 if(existsSync(join(desktop,'network-runtime-manifest.json')))copyFileSync(join(desktop,'network-runtime-manifest.json'),join(out,'network-runtime-manifest.json'));

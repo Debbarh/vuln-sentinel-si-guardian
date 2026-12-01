@@ -1,9 +1,9 @@
 {
   "name": "cyber-skill-inventory-desktop",
   "productName": "Cyber-Skill Collector",
-  "version": "0.4.4",
+  "version": "0.5.0",
   "private": true,
-  "description": "Collecteur local sécurisé Cyber-Skill",
+  "description": "Collecteur local s\u00e9curis\u00e9 Cyber-Skill",
   "author": {
     "name": "Cyber-Skill",
     "email": "no-reply@cyber-skill.com"
@@ -17,31 +17,32 @@
     "test": "vitest run --config vitest.config.mjs"
   },
   "devDependencies": {
-    "electron": "45.4.1",
-    "electron-builder": "26.18.0",
-    "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "lucide-react": "1.66.0",
-    "class-variance-authority": "0.7.1",
-    "clsx": "2.1.1",
-    "tailwind-merge": "3.7.0",
-    "@radix-ui/react-slot": "1.5.0",
-    "@radix-ui/react-label": "2.1.17",
-    "@radix-ui/react-checkbox": "1.4.1",
-    "@radix-ui/react-alert-dialog": "1.2.1",
-    "lossless-json": "4.3.4",
     "@fontsource-variable/jost": "5.3.0",
     "@fontsource-variable/noto-sans-arabic": "5.3.0",
-    "tailwindcss": "4.3.3",
-    "tw-animate-css": "1.4.0",
-    "vite": "8.3.5",
-    "@tailwindcss/vite": "4.3.3",
-    "typescript": "6.0.3",
-    "vitest": "5.0.5",
     "@playwright/test": "1.64.1",
+    "@radix-ui/react-alert-dialog": "1.2.1",
+    "@radix-ui/react-checkbox": "1.4.1",
+    "@radix-ui/react-label": "2.1.17",
+    "@radix-ui/react-slot": "1.5.0",
+    "@tailwindcss/vite": "4.3.3",
+    "@types/node": "26.6.6",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
-    "@types/node": "26.6.6"
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "electron": "45.4.1",
+    "electron-builder": "26.18.0",
+    "lossless-json": "4.3.4",
+    "lucide-react": "1.66.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "ssh2": "1.17.0",
+    "tailwind-merge": "3.7.0",
+    "tailwindcss": "4.3.3",
+    "tw-animate-css": "1.4.0",
+    "typescript": "6.0.3",
+    "vite": "8.3.5",
+    "vitest": "5.0.5"
   },
   "build": {
     "appId": "com.cyber-skill.inventory.collector",
@@ -71,7 +72,7 @@
         "/Contents/Resources/network-runtime(?:/|$)"
       ],
       "extendInfo": {
-        "NSLocalNetworkUsageDescription": "Cyber-Skill interroge uniquement les équipements du périmètre autorisé par votre organisation, en SNMPv3 chiffré et en lecture seule, après votre confirmation."
+        "NSLocalNetworkUsageDescription": "Cyber-Skill interroge uniquement les \u00e9quipements et ordinateurs du p\u00e9rim\u00e8tre autoris\u00e9 par votre organisation, en SNMPv3, SSH ou WinRM HTTPS, apr\u00e8s votre confirmation."
       }
     },
     "win": {
@@ -118,7 +119,8 @@
     ]
   },
   "overrides": {
-    "minimatch@>=7.0.0 <11.0.1": "11.0.9"
+    "minimatch@>=7.0.0 <11.0.1": "11.0.9",
+    "cross-spawn": "7.1.0"
   },
   "homepage": "https://cyber-skill.com"
 }

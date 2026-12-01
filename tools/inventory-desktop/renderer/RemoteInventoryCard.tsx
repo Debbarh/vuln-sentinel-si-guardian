@@ -1,0 +1,24 @@
+import {useEffect,useState} from 'react';
+import {Button} from '@/components/ui/button';
+import {Input} from '@/components/ui/input';
+import {Label} from '@/components/ui/label';
+import {NativeSelect} from '@/components/ui/native-select';
+import {Card,CardHeader,CardTitle,CardContent} from '@/components/ui/card';
+import {remoteLocales} from '../shared/remote-locales';
+import type {Language} from './locales';
+import type {Snapshot,RemoteProfile} from './bridge';
+export function RemoteInventoryCard({state,language,busy,retrieve,start,stop,save,remove}:{state:Snapshot;language:Language;busy:boolean;retrieve:()=>void;start:()=>void;stop:()=>void;save:(profile:RemoteProfile)=>Promise<void>;remove:(name:string)=>void}){
+ const t=remoteLocales[language],[protocol,setProtocol]=useState<'winrm'|'ssh'>('winrm'),[now,setNow]=useState(Date.now),m=state.remoteMandate,progress=state.remoteProgress??state.remoteRun;
+ useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),1000);return()=>clearInterval(timer);},[]);
+ const status=m?(now>=Date.parse(m.expiresAt)?'expired':m.status):null;
+ return <Card><CardHeader><CardTitle>{t.title}</CardTitle></CardHeader><CardContent className="space-y-4"><p className="text-sm leading-relaxed text-muted-foreground">{t.help}</p><div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy} onClick={retrieve}>{t.fetch}</Button><Button disabled={busy||!!state.pending||status!=='ready'} onClick={start}>{t.run}</Button>{state.remoteRunning&&<Button variant="outline" onClick={stop}>{t.stop}</Button>}</div>{state.pending&&<p className="text-sm text-muted-foreground">{t.pending}</p>}<p role="status" className="text-sm">{status?t.status[status]:t.missing}</p>{m?.config&&<ul className="space-y-1 text-sm">{m.config.targets.map(target=><li key={target.id}><bdi>{target.address}:{target.port}</bdi> · <bdi>{target.protocol.toUpperCase()}</bdi> · <bdi>{target.credential_ref}</bdi></li>)}</ul>}
+ {progress&&<div role="status" className="space-y-2 text-sm"><p>{t.progress} : {progress.index}/{progress.total} · {t.success} : {progress.successes} · {t.failed} : {progress.failures}</p>{progress.errors.map(e=><p key={e.address} className="break-words"><bdi>{e.address}</bdi> — {t.trustError}</p>)}</div>}
+ <details className="rounded-lg border p-3"><summary className="cursor-pointer text-sm font-medium">{t.profiles}</summary><div className="mt-4 space-y-4"><p className="text-sm text-muted-foreground">{t.localHelp}</p>{!state.remoteProfiles?.length&&<p className="text-sm">{t.emptyProfiles}</p>}{state.remoteProfiles?.map(p=><div className="flex flex-wrap items-center gap-2 text-sm" key={p.name}><bdi>{p.name} · {p.protocol.toUpperCase()} · {p.username}</bdi><Button size="sm" variant="ghost" disabled={busy} onClick={()=>remove(p.name)}>{t.remove}</Button></div>)}
+ <form autoComplete="off" className="grid gap-3 sm:grid-cols-2" onSubmit={e=>{e.preventDefault();const form=e.currentTarget,data=new FormData(form);const value:RemoteProfile={name:String(data.get('name')??''),protocol,username:String(data.get('username')??''),password:String(data.get('password')??''),ca_pem:protocol==='winrm'?String(data.get('trust')??''):'',host_key:protocol==='ssh'?String(data.get('trust')??'').trim():''};void save(value).finally(()=>{const field=form.elements.namedItem('password');if(field instanceof HTMLInputElement)field.value='';value.password='';});}}>
+ <div className="space-y-1.5"><Label htmlFor="remote-profile-name">{t.profile}</Label><Input id="remote-profile-name" name="name" dir="ltr" required maxLength={64} pattern="[a-zA-Z][a-zA-Z0-9_.-]{0,63}" disabled={busy}/></div>
+ <div className="space-y-1.5"><Label htmlFor="remote-protocol">{t.protocol}</Label><NativeSelect id="remote-protocol" value={protocol} disabled={busy} onChange={e=>setProtocol(e.target.value as 'winrm'|'ssh')}><option value="winrm">Windows · WinRM HTTPS (Basic)</option><option value="ssh">Linux / macOS · SSH</option></NativeSelect></div>
+ <div className="space-y-1.5"><Label htmlFor="remote-user">{t.user}</Label><Input id="remote-user" name="username" dir="ltr" required maxLength={256} autoComplete="off" disabled={busy}/></div>
+ <div className="space-y-1.5"><Label htmlFor="remote-password">{t.password}</Label><Input id="remote-password" name="password" type="password" required minLength={8} maxLength={1024} autoComplete="new-password" disabled={busy}/></div>
+ <div className="space-y-1.5 sm:col-span-2"><Label htmlFor="remote-trust">{t.trust}</Label><textarea key={protocol} className="min-h-28 w-full rounded-md border bg-background p-3 font-mono text-xs" id="remote-trust" name="trust" dir="ltr" required maxLength={8192} disabled={busy}/></div><div><Button disabled={busy}>{t.saveProfile}</Button></div>
+ </form></div></details></CardContent></Card>;
+}

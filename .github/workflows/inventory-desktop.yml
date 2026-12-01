@@ -54,6 +54,8 @@ jobs:
         run: node tools/inventory-desktop/qa/glpi-qualification.cjs
         env:
           CS_GLPI_DISPOSABLE_RUNNER: "true"
+      - name: Qualify remote GLPI on synthetic loopback SSH and WinRM only
+        run: node tools/inventory-desktop/qa/remote-qualification.cjs
       - name: Qualify SNMPv3 on synthetic own-runner agent only
         shell: bash
         run: |

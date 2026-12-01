@@ -66,6 +66,16 @@
     "sourceSha256": "bc8e714861a50e631e3392f4b00c0c70633ce0b8e526bedbee973102e0bbd0b8",
     "sha256": "bc8e714861a50e631e3392f4b00c0c70633ce0b8e526bedbee973102e0bbd0b8"
   },
+  "shared/remote-locales.ts": {
+    "source": "src/features/veille/inventory/remote-locales.ts",
+    "sourceSha256": "e66b21e4fed436167b47a0fd76a59c08f070abb9d7bf29afc98f21bb51e33f3b",
+    "sha256": "e66b21e4fed436167b47a0fd76a59c08f070abb9d7bf29afc98f21bb51e33f3b"
+  },
+  "shared/ComputerReportSummary.tsx": {
+    "source": "src/features/veille/inventory/ComputerReportSummary.tsx",
+    "sourceSha256": "52ca1e83aba722d2d2c3ff16dc3c2704a414b57e2cda45fa5aea80a88184d9ef",
+    "sha256": "52ca1e83aba722d2d2c3ff16dc3c2704a414b57e2cda45fa5aea80a88184d9ef"
+  },
   "shared/report-json.ts": {
     "source": "src/features/veille/inventory/report-json.ts",
     "sourceSha256": "14132c7eefcca78fbc0e999602f1f1061cf4ec3f44bb67048c286d6337730a5f",
@@ -78,13 +88,13 @@
   },
   "shared/client.mjs": {
     "source": "tools/inventory-collector/signed-client.mjs",
-    "sourceSha256": "5affbe68bf8003d99743bf4e25bc00f913117977fd78937b296a1520779fae69",
-    "sha256": "bdc5bbd36c16cc420debeb73fae84fc22bdeb5b0463f26d05495b7b1367e3997"
+    "sourceSha256": "e455eebf664423d9c729733292bef88ea47bf9acc2125bb49cd4e62d20ccfc81",
+    "sha256": "eabe2c6b14c948ef3999ac2f7f9202f3877c7ef3ffb16a441a0f0468cc12e92b"
   },
   "qa/server-handler.ts": {
     "source": "supabase/functions/veille-api/collector/handler.ts",
-    "sourceSha256": "ac8463b6f08d190d876eb8bbd7676a9c5d028ebb421fbdddd15e86b2b4854418",
-    "sha256": "7dfc3011ea4d7773fddf7ecdc98c0ad9479c317fd1c7a224b507b4a37fe3e1fd"
+    "sourceSha256": "3d4db923b24e6504bab76e15af31612490c835ed374c1ac0db0ddb965145b443",
+    "sha256": "9e21f44227f99af9fb765d9a72b53448fa60aa3508ad656391c9372c5a16fbe2"
   },
   "shared/network-policy.ts": {
     "source": "src/features/veille/inventory/network-policy.ts",
@@ -95,6 +105,11 @@
     "source": "src/features/veille/inventory/automation-policy.ts",
     "sourceSha256": "20c9b38194135510d1bea1bc712a39ea14c593cc31853ffb4dc5011afe2c0ff2",
     "sha256": "418f54a4233d98b27b2b94eb3b49f75fe9ce51045db58f4d762534ac645bfe44"
+  },
+  "shared/remote-policy.ts": {
+    "source": "src/features/veille/inventory/remote-policy.ts",
+    "sourceSha256": "4fcd2f8ef8f0ba8a4a1eb12657e3a6e6743049327bf615e154fdb4887a1a2da1",
+    "sha256": "49d8e5dff17744ef63befaa9275c72eef1fd2f8396c295c8edbbfd4c1133d95c"
   },
   "network/client/snmp-info.pl": {
     "source": "tools/inventory-collector/network/snmp-info.pl",

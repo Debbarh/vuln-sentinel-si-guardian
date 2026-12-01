@@ -10,8 +10,8 @@ async function limitedJson(response:Response,limit=RESPONSE_LIMIT,capture?:(text
  catch(e){if(e instanceof CollectorError)throw e;throw new CollectorError('invalid',400);}
  finally{await reader.cancel().catch(()=>{});}
 }
-async function result(response:Response):Promise<unknown>{
- const data=await limitedJson(response)as{message?:unknown};if(response.ok)return data;
+async function result(response:Response,limit=RESPONSE_LIMIT):Promise<unknown>{
+ const data=await limitedJson(response,limit)as{message?:unknown};if(response.ok)return data;
  const message=typeof data?.message==='string'?data.message:'';
  if(message==='org.storage_limit_reached')throw new CollectorError('storage',409);
  const code=message.replace(/^collector\./,'');
@@ -20,7 +20,7 @@ async function result(response:Response):Promise<unknown>{
  throw new CollectorError('unavailable',503);
 }
 const headersOf=(env:ApiEnv)=>({'Content-Type':'application/json',apikey:env.serviceKey,Authorization:`Bearer ${env.serviceKey}`});
-const call=async<T>(env:ApiEnv,http:Http,name:string,args:unknown):Promise<T>=>await result(await http(`${env.url}/rest/v1/rpc/${name}`,{method:'POST',headers:headersOf(env),body:JSON.stringify(args),signal:AbortSignal.timeout(10000)}))as T;
+const call=async<T>(env:ApiEnv,http:Http,name:string,args:unknown):Promise<T>=>await result(await http(`${env.url}/rest/v1/rpc/${name}`,{method:'POST',headers:headersOf(env),body:JSON.stringify(args),signal:AbortSignal.timeout(10000)}),name==='watch_collector_remote_mandate'?262144:RESPONSE_LIMIT)as T;
 /** Stream/escape the original UTF-8 JSON into one text RPC argument. PostgreSQL checks its signed hash before parsing it.
  * No reports are parsed or accumulated in the 150 MiB Edge worker; unfinished/oversized streams never form a valid RPC. */
 export function escapedPayload(request:Request,params:Record<string,unknown>):ReadableStream<Uint8Array>{
@@ -43,8 +43,8 @@ export async function handleCollector(request:Request,env:ApiEnv,http:Http=fetch
  const reply=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{...headers,...(status===429?{'Retry-After':'3600'}:status===409?{'Retry-After':'5'}:{})}});
  let lease:string|undefined,id:string|undefined,batch:string|undefined;
  try{
-  const url=new URL(request.url),action=/^\/collector\/v1\/(enroll|push|push-network|status|discard|policy|tasks)$/.exec(url.pathname.replace(/^.*\/veille-api/,''))?.[1];
-  if(!['enroll','push','push-network','status','discard','policy','tasks'].includes(action??''))return reply({error:'not_found'},404);
+  const url=new URL(request.url),action=/^\/collector\/v1\/(enroll|push|push-network|status|discard|policy|tasks|remote-policy)$/.exec(url.pathname.replace(/^.*\/veille-api/,''))?.[1];
+  if(!['enroll','push','push-network','status','discard','policy','tasks','remote-policy'].includes(action??''))return reply({error:'not_found'},404);
   if(request.method!=='POST')return reply({error:'method_not_allowed'},405);
   if(request.headers.has('origin')||url.search||!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(request.headers.get('content-type')??'')||!['identity',''].includes(request.headers.get('content-encoding')??''))throw new CollectorError('invalid',400);
   const origin=env.collectorOrigin;if(!origin||!env.url||!env.serviceKey||!/^https:\/\//.test(origin)||new URL(origin).origin!==origin)throw new CollectorError('unavailable',503);
@@ -62,11 +62,11 @@ export async function handleCollector(request:Request,env:ApiEnv,http:Http=fetch
    ||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(time)||!Number.isFinite(Date.parse(time))||new Date(time).toISOString()!==time||Math.abs(now()-Date.parse(time))>300000)throw new CollectorError('forbidden',401);
   const key=await call<{public_key:string;fingerprint:string;status:string;id:string;sequence:string;expires_at:string}>(env,http,'watch_collector_key',{collector:id});
   if(!key||key.id!==id||!await verify(key.public_key,requestMessage(origin,action!,id,batch,sequence,time,hash),signature))throw new CollectorError('forbidden',401);
-  if(action==='status'||action==='policy'||action==='tasks'){
+  if(action==='status'||action==='policy'||action==='tasks'||action==='remote-policy'){
    let raw='';const content=await limitedJson(new Response(request.body),512,value=>{raw=value;});if(JSON.stringify(content)!=='{}'||hash!==await sha256(raw))throw new CollectorError('integrity',422);
-   if(action==='policy'||action==='tasks'){
+   if(action==='policy'||action==='tasks'||action==='remote-policy'){
     if(key.status!=='active')throw new CollectorError('forbidden',401);
-    return reply(await call(env,http,action==='tasks'?'watch_collector_automation_mandate':'watch_collector_network_mandate',{collector:id,key_fingerprint:key.fingerprint,request_id:batch}));
+    return reply(await call(env,http,action==='remote-policy'?'watch_collector_remote_mandate':action==='tasks'?'watch_collector_automation_mandate':'watch_collector_network_mandate',{collector:id,key_fingerprint:key.fingerprint,request_id:batch}));
    }
    return reply({id:key.id,fingerprint:key.fingerprint,status:key.status,sequence:key.sequence,expires_at:key.expires_at});
   }

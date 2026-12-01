@@ -1,3 +1,5 @@
+import{RemoteDiscovery}from'./remote-discovery.mjs';
+import{remoteLocales}from'../shared/remote-locales.ts';
 import{app,BrowserWindow,ipcMain,protocol,session,dialog,safeStorage,shell,clipboard,Menu,Tray,nativeImage}from'electron';
 import fs from'node:fs';import path from'node:path';
 import{EncryptedStore,readLimited}from'./store.mjs';import{DesktopEngine,ORIGIN}from'./engine.mjs';import{UI_URL,CSP,assetPath,browserPreferences,validSender}from'./security.mjs';
@@ -34,9 +36,9 @@ export async function startApplication({dataDirectory,crypto,http,dialogs=dialog
  const store=new EncryptedStore(path.join(app.getPath('userData'),'private'),crypto??osCrypto()),engine=new DesktopEngine(store,{...(http?{http}:{})});
  const localGlpi=new LocalGlpi(path.join(app.getPath('userData'),'glpi'),path.join(__dirname,'glpi-runner.pl'));
  const snmp=new LocalSnmp(app.isPackaged?path.join(process.resourcesPath,'network-runtime'):path.resolve(__dirname,'../network-runtime'),path.join(__dirname,'network-runtime-manifest.json'),path.join(__dirname,'network'),path.join(app.getPath('userData'),'snmp'));
- const discovery=new NetworkDiscovery(engine,snmp);
+ const discovery=new NetworkDiscovery(engine,snmp),remoteDiscovery=new RemoteDiscovery(engine,localGlpi);
  const scheduler=new CollectorScheduler(engine,(id,options)=>localGlpi.collect(id,options),{network:discovery});let tray=null,lastSnapshot=null,snapshotPromise=null;
- const snapshot=async()=>{if((!scheduler.running&&!discovery.running&&!collectionController)||!lastSnapshot){if(!snapshotPromise)snapshotPromise=engine.state().then(value=>{lastSnapshot=value;}).finally(()=>{snapshotPromise=null;});await snapshotPromise;}return{...lastSnapshot,capabilities:{network:snmp.available()},networkProgress:discovery.progress,networkRunning:discovery.running,automation:lastSnapshot?.automation?{...lastSnapshot.automation,running:scheduler.running}:null};};
+ const snapshot=async()=>{if((!scheduler.running&&!discovery.running&&!remoteDiscovery.running&&!collectionController)||!lastSnapshot){if(!snapshotPromise)snapshotPromise=engine.state().then(value=>{lastSnapshot=value;}).finally(()=>{snapshotPromise=null;});await snapshotPromise;}return{...lastSnapshot,capabilities:{network:snmp.available()},remoteProgress:remoteDiscovery.progress,remoteRunning:remoteDiscovery.running,networkProgress:discovery.progress,networkRunning:discovery.running,automation:lastSnapshot?.automation?{...lastSnapshot.automation,running:scheduler.running}:null};};
  const isolated=session.fromPartition('cyber-skill-collector');isolated.setPermissionRequestHandler((_webContents,_permission,callback)=>callback(false));isolated.setPermissionCheckHandler(()=>false);isolated.on('will-download',event=>event.preventDefault());
  isolated.webRequest.onBeforeRequest({urls:['http://*/*','https://*/*','ws://*/*','wss://*/*']},(_details,callback)=>callback({cancel:true}));
  isolated.protocol.handle('cyberskill',request=>{
@@ -46,7 +48,7 @@ export async function startApplication({dataDirectory,crypto,http,dialogs=dialog
  window=new BrowserWindow({width:1100,height:840,minWidth:480,minHeight:620,title:'Cyber-Skill Collector',show:false,autoHideMenuBar:true,webPreferences:browserPreferences(path.join(__dirname,'preload.cjs'))});
  window.webContents.setWindowOpenHandler(()=>({action:'deny'}));window.webContents.on('will-navigate',event=>event.preventDefault());window.webContents.on('will-frame-navigate',event=>event.preventDefault());window.webContents.on('will-attach-webview',event=>event.preventDefault());
  let invoking=false,collectionController=null,quitting=false;
- app.on('before-quit',event=>{quitting=true;if(collectionController||scheduler.running||discovery.running){event.preventDefault();collectionController?.abort();scheduler.stop();discovery.stop();}});
+ app.on('before-quit',event=>{quitting=true;if(collectionController||scheduler.running||discovery.running||remoteDiscovery.running){event.preventDefault();collectionController?.abort();scheduler.stop();discovery.stop();remoteDiscovery.stop();}});
  window.on('close',event=>{if(!quitting&&(lastSnapshot?.automation?.enabled||scheduler.running)){event.preventDefault();if(tray)window.hide();}});
  app.on('activate',()=>window?.show());
  try{tray=new Tray(nativeImage.createFromPath(path.join(__dirname,'tray.png')).resize({width:16,height:16}));tray.setToolTip('Cyber-Skill Collector');tray.setContextMenu(Menu.buildFromTemplate([{label:'Cyber-Skill Collector',click:()=>window.show()},{label:automationLocales.fr.pause,click:()=>void scheduler.pause().then(()=>{configureLoginService(app,false);return snapshot();}).catch(()=>{})},{type:'separator'},{label:automationLocales.fr.quit,click:()=>app.quit()}]));tray.on('click',()=>window.show());}catch{tray=null;}
@@ -60,6 +62,16 @@ export async function startApplication({dataDirectory,crypto,http,dialogs=dialog
   },
   exportRecovery:async(...args)=>{if(args.length!==1||!Object.hasOwn(associationLocales,args[0]))fail('invalid_arguments');const text=associationLocales[args[0]],reports=await engine.recoveredReports();const result=await dialogs.showOpenDialog(window,{title:text.exportTitle,properties:['openDirectory','createDirectory']});if(result.canceled)return null;if(result.filePaths.length!==1)fail('invalid_arguments');exportRecoveredReports(result.filePaths[0],reports);return snapshot();},
   clearRecovery:async(...args)=>{if(args.length!==1||!Object.hasOwn(associationLocales,args[0]))fail('invalid_arguments');const text=associationLocales[args[0]],before=await engine.state();const result=await dialogs.showMessageBox(window,{type:'warning',message:text.removeTitle,detail:text.removeDetail,buttons:[text.cancel,text.removeAccept],defaultId:0,cancelId:0,noLink:true});if(result.response!==1)return null;return engine.clearRecovery(true,before.recovery?.id);},
+  fetchRemoteMandate:async(...args)=>{noArgs(args);return engine.fetchRemoteMandate();},
+  saveRemoteProfile:async(...args)=>{if(args.length!==1)fail('invalid_arguments');return engine.saveRemoteProfile(args[0]);},
+  removeRemoteProfile:async(...args)=>{if(args.length!==1)fail('invalid_arguments');return engine.removeRemoteProfile(args[0]);},
+  cancelRemote:async(...args)=>{noArgs(args);remoteDiscovery.stop();return null;},
+  discoverRemote:async(...args)=>{
+   if(args.length!==1||!Object.hasOwn(remoteLocales,args[0]))fail('invalid_arguments');if(!localGlpi.supported())fail('glpi_platform');const text=remoteLocales[args[0]],m=await remoteDiscovery.authority(),r=await engine.record();
+   if(m.summary(engine.clock(),engine.monotonic(),r.remoteProfiles).status!=='ready')fail('mandate_required');
+   const result=await dialogs.showMessageBox(window,{type:'warning',message:text.confirmRun,detail:text.detail+'\n\n'+m.targets.map(t=>t.address+':'+t.port+' · '+t.protocol.toUpperCase()).join('\n'),buttons:[text.cancel,text.accept],defaultId:0,cancelId:0,noLink:true});if(result.response!==1)return null;
+   try{await remoteDiscovery.step(m,{consent:true});return snapshot();}finally{if(quitting)app.quit();}
+  },
   fetchMandate:async(...args)=>{noArgs(args);return engine.fetchMandate();},
   generateReport:async(...args)=>{
    if(args.length!==1||!Object.hasOwn(collectionLocales,args[0]))fail('invalid_arguments');
@@ -91,8 +103,8 @@ export async function startApplication({dataDirectory,crypto,http,dialogs=dialog
  };
  for(const[name,action]of Object.entries(actions))ipcMain.handle('collector:'+name,async(event,...args)=>{
   if(!validSender(event,window))return{ok:false,error:'forbidden'};
-  if(['cancelGeneration','cancelDiscovery','pauseAutomation','state'].includes(name)){try{return{ok:true,value:await action(...args)};}catch(error){return{ok:false,error:error instanceof LocalCollectorError?error.code:'unavailable'};}}
-  if(invoking||scheduler.running||discovery.running)return{ok:false,error:'collector_locked'};invoking=true;try{return{ok:true,value:await action(...args)};}catch(error){return{ok:false,error:error instanceof LocalCollectorError?error.code:'unavailable'};}finally{invoking=false;}
+  if(['cancelGeneration','cancelDiscovery','cancelRemote','pauseAutomation','state'].includes(name)){try{return{ok:true,value:await action(...args)};}catch(error){return{ok:false,error:error instanceof LocalCollectorError?error.code:'unavailable'};}}
+  if(invoking||scheduler.running||discovery.running||remoteDiscovery.running)return{ok:false,error:'collector_locked'};invoking=true;try{return{ok:true,value:await action(...args)};}catch(error){return{ok:false,error:error instanceof LocalCollectorError?error.code:'unavailable'};}finally{invoking=false;}
  });
  const heartbeat=setInterval(async()=>{if(invoking||scheduler.running||quitting)return;try{await scheduler.tick();lastSnapshot=await snapshot();}catch{}finally{if(quitting)app.quit();}},30000);
  app.on('will-quit',()=>{clearInterval(heartbeat);tray?.destroy();});

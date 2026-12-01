@@ -1,3 +1,6 @@
+import {openRemoteSshBridge} from './remote-ssh.mjs';
+import {validateRemoteTarget} from '../shared/remote-policy.ts';
+import {validateRemoteProfile} from './remote-profiles.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash, randomUUID} from 'node:crypto';
@@ -92,8 +95,9 @@ async function downloadPackage(spec,file,signal,http) {
 export class LocalGlpi {
  constructor(directory,runner,{platform=process.platform,arch=process.arch,http=fetch}={}){this.directory=directory;this.runner=runner;this.platform=platform;this.arch=arch;this.http=http;}
  supported(){return !!GLPI_PACKAGES[this.platform+'-'+this.arch];}
- async collect(collectorId,{signal,mode='inventory',onPhase=()=>{}}={}) {
-  if(!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(collectorId)||!['inventory','version'].includes(mode))fail('invalid_arguments');
+ async collect(collectorId,{signal,mode='inventory',onPhase=()=>{},remote}={}) {
+  if(!/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(collectorId)||!['inventory','version','remote'].includes(mode))fail('invalid_arguments');
+  if(mode==='remote'){validateRemoteTarget(remote?.target);validateRemoteProfile(remote?.profile);if(remote.target.protocol!==remote.profile.protocol||remote.target.credential_ref!==remote.profile.name)fail('credentials_invalid');}
   const spec=GLPI_PACKAGES[this.platform+'-'+this.arch];if(!spec)fail('glpi_platform');
   const base=privateDirectory(this.directory),cache=privateDirectory(path.join(base,'packages')),workRoot=privateDirectory(path.join(base,'work'));
   // Exclusive application instance: unfinished private workspaces from a crash are disposable.
@@ -128,9 +132,10 @@ export class LocalGlpi {
    fs.writeFileSync(path.join(named,'setup.pm'),`package setup; use strict; use warnings; use parent qw(Exporter); our @EXPORT=('%setup'); our %setup=(datadir=>$ENV{CS_GLPI_DATA},libdir=>$ENV{CS_GLPI_LIB},vardir=>$ENV{CS_GLPI_WORK}.'/var'); 1;\n`,{mode:0o600,flag:'wx'});
    // Electron can read ASAR paths; an external Perl interpreter cannot. Materialise only
    // this trusted, packaged script in the private workspace, never a renderer-selected path.
-   const runner=path.join(named,'glpi-runner.pl');fs.writeFileSync(runner,fs.readFileSync(this.runner),{mode:0o600,flag:'wx'});
+   const sourceRunner=mode==='remote'?path.join(path.dirname(this.runner),'glpi-remote-runner.pl'):this.runner;const runner=path.join(named,'glpi-runner.pl');fs.writeFileSync(runner,fs.readFileSync(sourceRunner),{mode:0o600,flag:'wx'});
    // Our first include path replaces only upstream installation paths. Collection modules remain upstream.
-   onPhase(mode);return await runBounded(command,[...args,'-I'+named,runner,collectorId,mode],{cwd:named,env:runtimeEnv,signal});
+   onPhase(mode);const bridge=mode==='remote'&&remote.target.protocol==='ssh'?await openRemoteSshBridge(remote.target,remote.profile,signal):null;const payload=bridge?{target:remote.target,profile:{protocol:'ssh',username:remote.profile.username,password:''},bridge:bridge.parameters}:remote;const input=mode==='remote'?Buffer.from(JSON.stringify(payload)):undefined;if(mode==='remote')runtimeEnv.HOME=named;
+   try{const bytes=await runBounded(command,[...args,'-I'+named,runner,collectorId,mode],{cwd:named,env:runtimeEnv,signal,input,timeout:mode==='remote'?120000:180000,stderrCodes:mode==='remote'?['remote_unavailable','remote_tls','remote_auth','remote_trust_or_auth']:[]});if(bridge&&!bridge.healthy()){bytes.fill(0);fail('remote_unavailable');}return bytes;}finally{input?.fill(0);bridge?.close();}
   } finally {fs.rmSync(named,{recursive:true,force:true,maxRetries:3,retryDelay:100});}
  }
 }
