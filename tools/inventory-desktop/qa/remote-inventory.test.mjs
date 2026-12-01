@@ -49,3 +49,12 @@ it('encrypts remote passwords at rest and never exposes them in renderer or netw
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'remote-encryption-')),key=randomBytes(32);const crypto={available:async()=>true,encrypt:async v=>{const iv=randomBytes(12),c=createCipheriv('aes-256-gcm',key,iv);const b=Buffer.concat([c.update(v,'utf8'),c.final()]);return Buffer.concat([iv,c.getAuthTag(),b]);},decrypt:async b=>{const d=createDecipheriv('aes-256-gcm',key,b.subarray(0,12));d.setAuthTag(b.subarray(12,28));return Buffer.concat([d.update(b.subarray(28)),d.final()]).toString();}};
  try{const engine=new DesktopEngine(new EncryptedStore(path.join(dir,'private'),crypto));await engine.initialise();const s=await engine.saveRemoteProfile(profile);expect(JSON.stringify(s)).not.toContain(profile.password);expect(fs.readFileSync(engine.store.file).includes(Buffer.from(profile.password))).toBe(false);expect((await engine.record()).remoteProfiles[0].password).toBe(profile.password);}finally{key.fill(0);fs.rmSync(dir,{recursive:true,force:true});}
 });
+
+it('stops on the first rejected credential and keeps it blocked across restart, scope changes and unrelated profile edits',async()=>{
+ const f=fixture();await ready(f);f.policy.config.targets.push({...target,id:'44444444-4444-4444-8444-444444444444',address:'192.168.10.21'});f.worker.collect=vi.fn(async()=>fail('remote_auth'));
+ await f.discovery.step(await f.discovery.authority(),{consent:true});expect(f.worker.collect).toHaveBeenCalledTimes(1);expect((await f.engine.state()).remoteRun).toMatchObject({index:1,total:2,failures:1,successes:0,blockedProfile:profile.name});
+ const restarted=new DesktopEngine(f.store,{http:f.http,clock:f.engine.clock,monotonic:f.engine.monotonic}),discovery=new RemoteDiscovery(restarted,f.worker,{clock:f.engine.clock});f.policy.revision++;
+ await restarted.saveRemoteProfile({...profile,name:'unrelated'});await expect(discovery.step(await discovery.authority(),{consent:true})).rejects.toThrow('remote_auth');expect(f.worker.collect).toHaveBeenCalledTimes(1);
+ await restarted.removeRemoteProfile('unrelated');await expect(discovery.step(await discovery.authority(),{consent:true})).rejects.toThrow('remote_auth');
+ await restarted.saveRemoteProfile({...profile,password:'CORRECTED-SYNTHETIC-PASSWORD'});expect((await restarted.state()).remoteRun).toBe(null);
+});

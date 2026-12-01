@@ -17,6 +17,7 @@ export class RemoteDiscovery {
   const files=[];let size=0;
   try{
    const initial=await this.engine.store.exclusive(async()=>{const r=await this.engine.record();if(r.pending)fail('pending_batch_exists');return r;}),fingerprint=hash(expected);
+   if(initial.remoteRun?.blockedProfile)fail('remote_auth');
    if(expected.summary(this.clock(),this.engine.monotonic(),initial.remoteProfiles).status!=='ready')fail('mandate_required');
    const fresh=async target=>{if(this.controller.signal.aborted)fail('collection_cancelled');const m=await this.authority();if(m.value.revision!==expected.value.revision||hash(m)!==fingerprint)fail('mandate_changed');m.authoriseTarget(target,this.clock(),this.engine.monotonic(),initial.remoteProfiles);return m;};
    const old=initial.remoteRun;
@@ -36,6 +37,7 @@ export class RemoteDiscovery {
     }catch(e){
      if(validationError)throw validationError;if(this.controller.signal.aborted||!safeErrors.has(e.code))throw e;
      run={...run,index:index+1,failures:run.failures+1,errors:[...run.errors,{address:target.address,code:e.code}]};
+     if(e.code==='remote_auth'){run={...run,blockedProfile:target.credential_ref,completedAt:this.clock()};this.progress={...run};if(!files.length)await this.save(run);break;}
      this.progress={...run};if(!files.length)await this.save(run);continue;
     }finally{clearInterval(timer);if(validation)await validation;raw?.fill(0);}
     if(size+clean.length>MAX_REPORT_BYTES){clean.fill(0);break;}

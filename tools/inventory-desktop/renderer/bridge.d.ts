@@ -1,6 +1,6 @@
 import type{RemotePolicy}from'../shared/remote-policy';
 export type RemoteProfile={name:string;protocol:'winrm'|'ssh';username:string;password:string;ca_pem:string;host_key:string};
-export type RemoteRun=NetworkRun&{errors:{address:string;code:string}[]};
+export type RemoteRun=NetworkRun&{blockedProfile?:string;errors:{address:string;code:string}[]};
 export type RemoteMandateSummary=Omit<MandateSummary,'config'>&{config:RemotePolicy|null};
 import type{NetworkPolicy}from'../shared/network-policy';
 export type MandateSummary={revision:number;expiresAt:string;targetCount:number;status:'expired'|'missing'|'disabled'|'outside_window'|'profile_missing'|'ready';config:NetworkPolicy|null};
