@@ -68,8 +68,8 @@
   },
   "shared/remote-locales.ts": {
     "source": "src/features/veille/inventory/remote-locales.ts",
-    "sourceSha256": "e66b21e4fed436167b47a0fd76a59c08f070abb9d7bf29afc98f21bb51e33f3b",
-    "sha256": "e66b21e4fed436167b47a0fd76a59c08f070abb9d7bf29afc98f21bb51e33f3b"
+    "sourceSha256": "a6ab8952a0872bc72f3ce0b860c323f840dcc04b71b591454046606b872a6eb1",
+    "sha256": "a6ab8952a0872bc72f3ce0b860c323f840dcc04b71b591454046606b872a6eb1"
   },
   "shared/ComputerReportSummary.tsx": {
     "source": "src/features/veille/inventory/ComputerReportSummary.tsx",

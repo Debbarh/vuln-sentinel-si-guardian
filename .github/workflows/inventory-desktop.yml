@@ -21,7 +21,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: macos-15
+          - os: macos-26
             target: mac
           - os: windows-2025
             target: win
@@ -105,6 +105,7 @@ jobs:
             .codex/artifacts/cyber-skill/desktop-client/native-qa.json
             .codex/artifacts/cyber-skill/desktop-client/glpi-qa.json
             .codex/artifacts/cyber-skill/desktop-client/snmp-qa.json
+            .codex/artifacts/cyber-skill/desktop-client/remote-qa.json
       - if: runner.os == 'Windows' && hashFiles('tools/inventory-desktop/release/transfer/part-0.bin') != ''
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4
         with:

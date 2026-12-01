@@ -23,8 +23,8 @@ try{
  fs.writeFileSync(path.join(work,'setup.pm'),"package setup;use Exporter 'import';our @EXPORT=('%setup');our %setup=(datadir=>$ENV{CS_GLPI_DATA},libdir=>$ENV{CS_GLPI_LIB},vardir=>$ENV{CS_GLPI_WORK}.'/var');1;\n");
  const invoke=async(target,profile,bridge)=>{const input=Buffer.from(JSON.stringify({target,profile,bridge}));try{return await runBounded(command,[...args,'-I'+work,path.join(repo,'tools/inventory-desktop/src/glpi-remote-runner.pl'),id,'remote'],{cwd:work,env:runtime,input,timeout:120000,stderrCodes:['remote_unavailable','remote_tls','remote_auth','remote_trust_or_auth']});}finally{input.fill(0);}};
  ssh=await sshFixture();const target={id:tid,address:'127.0.0.1',protocol:'ssh',port:ssh.port,tls_name:'',credential_ref:'fixture'},profile={protocol:'ssh',name:'fixture',username:'inventory-fixture',password:fixturePassword,host_key:ssh.publicKey,ca_pem:''};
- await assert.rejects(openRemoteSshBridge(target,{...profile,host_key:profile.host_key.slice(0,-20)+'A'.repeat(20)}),/remote_trust_or_auth/);assert.equal(ssh.audit.auth,0);
- await assert.rejects(openRemoteSshBridge(target,{...profile,password:'INCORRECT-FIXTURE-PASSWORD'}),/remote_trust_or_auth/);
+ await assert.rejects(openRemoteSshBridge(target,{...profile,host_key:profile.host_key.slice(0,-20)+'A'.repeat(20)}),/remote_host_key/);assert.equal(ssh.audit.auth,0);
+ await assert.rejects(openRemoteSshBridge(target,{...profile,password:'INCORRECT-FIXTURE-PASSWORD'}),/remote_auth/);
  const bridge=await openRemoteSshBridge(target,profile);let report;
  try{const bytes=await invoke(target,{protocol:'ssh',username:profile.username,password:''},bridge.parameters);report=JSON.parse(bytes);bytes.fill(0);assert.equal(bridge.healthy(),true);}finally{bridge.close();}
  assert.equal(report.content.hardware.name,'DELL-SYNTHETIC');assert.ok(report.content.softwares.some(s=>s.name==='firefox'&&s.version==='140.0-fixture'));assert.equal(report.deviceid,`cyber-skill-remote-${id}-${tid}`);

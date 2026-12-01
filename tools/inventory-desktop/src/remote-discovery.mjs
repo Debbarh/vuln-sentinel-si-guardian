@@ -3,7 +3,7 @@ import {policyDigest} from './automation.mjs';
 import {fetchRemoteMandate} from './remote-mandate.mjs';
 import {readFullReport} from '../shared/report-json.ts';
 import {fail,MAX_REPORT_BYTES} from '../shared/client.mjs';
-const safeErrors=new Set(['remote_unavailable','remote_tls','remote_auth','remote_trust_or_auth','collection_timeout','collection_failed','invalid_report']);
+const safeErrors=new Set(['remote_unavailable','remote_tls','remote_auth','remote_trust_or_auth','remote_host_key','collection_timeout','collection_failed','invalid_report']);
 const hash=m=>policyDigest(m.value.config);
 
 /** Sequential explicit endpoints only: no subnet expansion, broadcast or credential probing. */

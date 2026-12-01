@@ -1,5 +1,5 @@
 import net from 'node:net';
-import {randomBytes,timingSafeEqual} from 'node:crypto';
+import {randomBytes,timingSafeEqual,createPublicKey} from 'node:crypto';
 import ssh2 from 'ssh2';
 import {fail,MAX_REPORT_BYTES} from '../shared/client.mjs';
 
@@ -7,14 +7,15 @@ import {fail,MAX_REPORT_BYTES} from '../shared/client.mjs';
  * environment, files, log output, or the loopback protocol. No agent/key/config fallback. */
 export async function openRemoteSshBridge(target,profile,signal){
  if(signal?.aborted)fail('collection_cancelled');
- const client=new ssh2.Client(),expected=Buffer.from(profile.host_key.split(' ')[1],'base64');let trusted=false;
+ try{const key=ssh2.utils.parseKey(profile.host_key);if(key instanceof Error)throw key;const info=createPublicKey(key.getPublicPEM());if(!((info.asymmetricKeyType==='rsa'&&info.asymmetricKeyDetails?.modulusLength>=2048)||info.asymmetricKeyType==='ed25519'||(info.asymmetricKeyType==='ec'&&['prime256v1','secp384r1','secp521r1'].includes(info.asymmetricKeyDetails?.namedCurve))))throw Error('weak host key');}catch{fail('remote_host_key');}
+ const client=new ssh2.Client(),expected=Buffer.from(profile.host_key.split(' ')[1],'base64');let trusted=false,checked=false;
  const abort=()=>client.destroy();signal?.addEventListener('abort',abort,{once:true});
  try{await new Promise((resolve,reject)=>{
-  client.once('ready',resolve);client.once('error',()=>reject(Error('remote_trust_or_auth')));client.once('close',()=>reject(Error('remote_unavailable')));
+  client.once('ready',resolve);client.once('error',error=>reject(Error(checked&&!trusted?'remote_host_key':error.level==='client-authentication'?'remote_auth':'remote_unavailable')));client.once('close',()=>reject(Error('remote_unavailable')));
   client.connect({host:target.address,port:target.port,username:profile.username,password:profile.password,readyTimeout:10000,
-   tryKeyboard:false,authHandler:['password'],hostVerifier:key=>{trusted=Buffer.isBuffer(key)&&key.length===expected.length&&timingSafeEqual(key,expected);return trusted;}});
- });}catch{signal?.removeEventListener('abort',abort);client.destroy();fail(signal?.aborted?'collection_cancelled':'remote_trust_or_auth');}
- if(!trusted){client.destroy();fail('remote_trust_or_auth');}
+   tryKeyboard:false,authHandler:['password'],algorithms:{serverHostKey:['ssh-ed25519','ecdsa-sha2-nistp256','ecdsa-sha2-nistp384','ecdsa-sha2-nistp521','rsa-sha2-512','rsa-sha2-256'],hmac:['hmac-sha2-256-etm@openssh.com','hmac-sha2-512-etm@openssh.com','hmac-sha2-256','hmac-sha2-512']},hostVerifier:key=>{checked=true;trusted=Buffer.isBuffer(key)&&key.length===expected.length&&timingSafeEqual(key,expected);return trusted;}});
+ });}catch(error){signal?.removeEventListener('abort',abort);client.destroy();fail(signal?.aborted?'collection_cancelled':['remote_host_key','remote_auth'].includes(error.message)?error.message:'remote_unavailable');}
+ if(!trusted){client.destroy();fail('remote_host_key');}
  const token=randomBytes(32).toString('hex'),sockets=new Set();let closed=false,busy=false,total=0,count=0,alive=true;client.on('close',()=>{alive=false;});
  const frame=(socket,data)=>{const body=Buffer.from(JSON.stringify(data)),header=Buffer.alloc(4);header.writeUInt32BE(body.length);socket.end(Buffer.concat([header,body]));};
  const server=net.createServer(socket=>{
