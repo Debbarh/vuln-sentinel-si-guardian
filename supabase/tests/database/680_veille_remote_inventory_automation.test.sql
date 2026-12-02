@@ -1,0 +1,84 @@
+-- Local conversion feeds the existing canonical import API; no second database or new permission.
+begin;
+set local jit=off;
+set local statement_timeout='15s';
+create extension if not exists pgtap with schema extensions;
+set local search_path=extensions,public;
+select no_plan();
+create function pg_temp.u(n integer)returns uuid language sql immutable as $$select('fdac0000-0000-4000-8000-'||lpad(n::text,12,'0'))::uuid$$;
+insert into auth.users(id,email,email_confirmed_at)select pg_temp.u(n),'full-agent-'||n||'@test.invalid',now()from generate_series(1,4)n;
+create temporary table ids(k text primary key,id uuid);create temporary table vals(k text primary key,data jsonb);
+grant all on ids,vals to authenticated,service_role;
+insert into public.watch_tenants(name,created_by)values('Local agent A',pg_temp.u(1)),('Local agent B',pg_temp.u(4));
+insert into ids select 'tenant',tenant_id from public.watch_tenants where created_by=pg_temp.u(1);
+insert into ids select 'other',tenant_id from public.watch_tenants where created_by=pg_temp.u(4);
+create function pg_temp.id(k text)returns uuid language sql stable as $$select id from ids where ids.k=$1$$;
+create function pg_temp.v(k text)returns jsonb language sql stable as $$select data from vals where vals.k=$1$$;
+create function pg_temp.actor(n integer)returns text language sql as $$select set_config('request.jwt.claims',jsonb_build_object('sub',pg_temp.u(n),'role','authenticated','aal','aal1')::text,true)$$;
+grant execute on all functions in schema pg_temp to authenticated,service_role;
+insert into public.tenant_subscriptions(tenant_id,payment_state)select id,'exempt'from ids on conflict(tenant_id)do update set payment_state='exempt';
+insert into public.watch_members(tenant_id,user_id,role)values(pg_temp.id('tenant'),pg_temp.u(1),'owner'),(pg_temp.id('tenant'),pg_temp.u(2),'analyst'),(pg_temp.id('tenant'),pg_temp.u(3),'reader'),(pg_temp.id('other'),pg_temp.u(4),'owner');
+-- The reader fixture has an explicit organisation role; no production user is altered.
+insert into public.member_roles(tenant_id,user_id,role_id)select pg_temp.id('tenant'),pg_temp.u(3),id from public.roles where tenant_id=pg_temp.id('tenant')and key='manager'and is_system;
+
+
+insert into public.member_roles(tenant_id,user_id,role_id)select pg_temp.id('tenant'),pg_temp.u(1),id from public.roles where tenant_id=pg_temp.id('tenant')and key='tenant_admin'and is_system on conflict do nothing;
+insert into auth.mfa_factors(id,user_id,factor_type,status,secret,created_at,updated_at)values(pg_temp.u(11),pg_temp.u(1),'totp','verified','fixture',now(),now());
+insert into auth.sessions(id,user_id,factor_id,aal,created_at,updated_at)values(pg_temp.u(21),pg_temp.u(1),pg_temp.u(11),'aal2',now(),now());
+create function pg_temp.admin()returns text language sql as $$select set_config('request.jwt.claims',jsonb_build_object('sub',pg_temp.u(1),'role','authenticated','aal','aal2','session_id',pg_temp.u(21))::text,true)$$;
+create function pg_temp.service()returns text language sql as $$select set_config('request.jwt.claims','{"role":"service_role"}',true)$$;
+grant execute on function pg_temp.admin(),pg_temp.service()to authenticated,service_role;
+update public.tenant_settings set enabled_modules=array['formation','veille','conformite']where tenant_id=pg_temp.id('tenant');
+set local role authenticated;select pg_temp.actor(1);
+select throws_ok($$select public.watch_collector_invite(pg_temp.id('tenant'),'Collector',30)$$,'42501',null,'AAL1 cannot enrol a collector');
+select pg_temp.actor(2);
+select throws_ok($$select public.watch_collector_overview(pg_temp.id('tenant'))$$,'42501',null,'analyst cannot enumerate collector identities');
+select pg_temp.admin();
+insert into vals values('invitation',public.watch_collector_invite(pg_temp.id('tenant'),'Fixture local collector',30));
+select ok(pg_temp.v('invitation')->>'token'~'^cse_[a-f0-9]{64}$','single-use invitation token shown once');
+select ok(not(public.watch_collector_overview(pg_temp.id('tenant'))::text like'%cse_%'),'overview never returns stored invitation tokens');
+select throws_ok($$select public.watch_collector_invite(pg_temp.id('other'),'Other',30)$$,'42501',null,'cross tenant administration refused');
+select throws_ok($$select public.watch_collector_enroll((pg_temp.v('invitation')->>'id')::uuid,repeat('a',64),repeat('1',64))$$,'42501',null,'member cannot bypass HTTP proof by calling service enrolment RPC');
+reset role;
+select ok(not exists(select 1 from app_private.watch_collector_invitations i where to_jsonb(i)::text like'%cse_%'),'no invitation plaintext stored');
+set local role service_role;select pg_temp.service();
+insert into vals values('enrolled',public.watch_collector_enroll((pg_temp.v('invitation')->>'id')::uuid,encode(extensions.digest(pg_temp.v('invitation')->>'token','sha256'),'hex'),repeat('1',64)));
+insert into ids values('collector',(pg_temp.v('enrolled')->>'id')::uuid);
+select is(pg_temp.v('enrolled')->>'status','pending','valid possession proof still needs human approval');
+select is(public.watch_collector_enroll((pg_temp.v('invitation')->>'id')::uuid,encode(extensions.digest(pg_temp.v('invitation')->>'token','sha256'),'hex'),repeat('1',64))->>'id',pg_temp.id('collector')::text,'same signed enrolment is idempotent after a lost response');
+select throws_ok($$select public.watch_collector_enroll((pg_temp.v('invitation')->>'id')::uuid,encode(extensions.digest(pg_temp.v('invitation')->>'token','sha256'),'hex'),repeat('2',64))$$,'42501','collector.forbidden','invitation cannot be stolen to replace the registered key');
+select throws_ok($$select public.watch_collector_begin(pg_temp.id('collector'),pg_temp.u(101),1,repeat('a',64),pg_temp.v('enrolled')->>'fingerprint')$$,'42501','collector.forbidden','pending collector cannot upload');
+reset role;set local role authenticated;select pg_temp.admin();
+select throws_ok($$select public.watch_collector_decide(pg_temp.id('tenant'),pg_temp.id('collector'),repeat('a',64),'approve')$$,'22023','collector.invalid','wrong out-of-band fingerprint cannot be approved');
+select lives_ok($$select public.watch_collector_decide(pg_temp.id('tenant'),pg_temp.id('collector'),pg_temp.v('enrolled')->>'fingerprint','approve')$$,'administrator approves exact device fingerprint');
+reset role;
+
+
+
+insert into vals values('auto','{"enabled":true,"glpi":false,"network":false,"remote":true,"transmit":false,"interval_minutes":60,"timezone":"UTC","start_minute":0,"end_minute":1440}');
+select lives_ok($$select app_private.watch_automation_policy_validate(pg_temp.v('auto'))$$,'explicit remote-only task accepted');
+select throws_ok($$select app_private.watch_automation_policy_validate(pg_temp.v('auto')||'{"remote":null}')$$,'22023','collector.invalid','remote cannot be null');
+select throws_ok($$select app_private.watch_automation_policy_validate(pg_temp.v('auto')||'{"remote":"true"}')$$,'22023','collector.invalid','remote must be a boolean');
+select throws_ok($$select app_private.watch_automation_policy_validate(pg_temp.v('auto')||'{"remote":false}')$$,'22023','collector.invalid','enabled policy needs a selected task');
+select throws_ok($$select app_private.watch_automation_policy_validate(pg_temp.v('auto')||'{"password":"NO-SERVER-SECRETS"}')$$,'22023','collector.invalid','secrets cannot be stored in task policy');
+select throws_ok($$select app_private.watch_automation_policy_validate(pg_temp.v('auto')||'{"targets":[]}')$$,'22023','collector.invalid','remote target authorisation remains separate');
+select lives_ok($$select app_private.watch_automation_policy_validate((pg_temp.v('auto')-'remote')||'{"glpi":true}')$$,'existing GLPI policy remains accepted without any added field');
+set local role authenticated;select pg_temp.actor(1);
+select throws_ok($$select public.watch_collector_automation_policy_save(pg_temp.id('tenant'),pg_temp.id('collector'),0,pg_temp.v('auto'))$$,'42501',null,'AAL1 cannot enable remote scheduling');
+select pg_temp.actor(3);
+select throws_ok($$select public.watch_collector_automation_policy_save(pg_temp.id('tenant'),pg_temp.id('collector'),0,pg_temp.v('auto'))$$,'42501',null,'manager cannot enable remote scheduling');
+select pg_temp.admin();
+select throws_ok($$select public.watch_collector_automation_policy_save(pg_temp.id('other'),pg_temp.id('collector'),0,pg_temp.v('auto'))$$,'42501',null,'cross-tenant remote scheduling refused');
+select lives_ok($$select public.watch_collector_automation_policy_save(pg_temp.id('tenant'),pg_temp.id('collector'),0,pg_temp.v('auto'))$$,'MFA administrator can save explicit remote scheduling');
+select is(public.watch_collector_automation_policy(pg_temp.id('tenant'),pg_temp.id('collector'))#>>'{config,remote}','true','remote flag is returned for explicit local consent');
+select throws_ok($$select public.watch_collector_automation_policy_save(pg_temp.id('tenant'),pg_temp.id('collector'),0,pg_temp.v('auto'))$$,'40001','collector.conflict','optimistic revision still required');
+reset role;set local role service_role;select pg_temp.service();
+select is(public.watch_collector_automation_mandate(pg_temp.id('collector'),pg_temp.v('enrolled')->>'fingerprint',pg_temp.u(901))#>>'{config,remote}','true','signed collector mandate carries the remote task selection');
+reset role;
+select is((select count(*)::int from app_private.watch_collector_remote_policies where tenant_id=pg_temp.id('tenant')),0,'enabling a scheduled task never invents an authorised target scope');
+select is((select count(*)::int from public.watch_assets where tenant_id=pg_temp.id('tenant')),0,'saving a policy never discovers or creates assets');
+update public.tenant_settings set enabled_modules=array['formation']where tenant_id=pg_temp.id('tenant');
+set local role authenticated;select pg_temp.admin();
+select throws_ok($$select public.watch_collector_automation_policy_save(pg_temp.id('tenant'),pg_temp.id('collector'),1,pg_temp.v('auto'))$$,'PT403','org.module_disabled','disabled Veille blocks scheduled task configuration');
+reset role;
+select *from finish();rollback;

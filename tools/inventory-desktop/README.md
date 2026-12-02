@@ -122,6 +122,8 @@ Les profils SNMP restent chiffrés localement. La planification, les consentemen
 
 ### Inventaire distant — version 0.5.0
 
+Publié le 1er décembre 2026 dans **Organisation → Collecteurs locaux**. Les paquets Windows/Linux sont qualifiés dans Actions `46731487208` ; le paquet Mac est qualifié localement après autorisation explicite, avec suppression du rapport réel après contrôle et sans envoi au SaaS. Les paquets Mac restent signés ad hoc, sans Developer ID ni notarisation. La mise à jour du collecteur installé est manuelle.
+
 La console permet à l’administrateur MFA de définir des ordinateurs explicites pour un collecteur approuvé : IP privée, protocole, port, nom TLS éventuel et nom de profil local. Les noms DNS ne sont pas résolus pour choisir une cible ; aucun sous-réseau ni voisin ARP n’est suivi. Les identifiants restent dans le stockage local chiffré par le système d’exploitation. La base Supabase existante reçoit les rapports GLPI via son circuit signé, nettoyé, puis examiné avant import.
 
 Dans **Organisation → Collecteurs locaux → Collecteurs**, choisir **Configurer les postes distants**, ajouter les postes et enregistrer le périmètre avec sa confirmation. Dans le collecteur 0.5.0, ouvrir **Inventaire distant des ordinateurs → Profils distants sur cet appareil**, enregistrer le profil correspondant, puis **Actualiser l’autorisation distante** et **Inventorier les postes autorisés**. Les rapports apparaissent dans la carte des rapports : examiner les données, autoriser la transmission, puis consulter le lot dans la boîte de réception de la console et préparer/confirmer l’import. Un ancien lot local doit être traité avant toute nouvelle collecte ; il n’est jamais supprimé par une mise à jour de périmètre.
@@ -140,3 +142,11 @@ Cette première version distante est déclenchée par un bouton et une confirmat
 Qualification : `qa/remote-qualification.mjs` lance le véritable adaptateur GLPI contre des serveurs SSH et WinRM **simulés sur boucle locale** : nom et logiciels SSH, identité/modèle Windows, mauvaise clé avant authentification, certificat incorrect avant authentification et refus de redirection. Cela ne remplace pas une recette sur un poste Windows ou Mac réel du client, qui nécessite une cible autorisée et un profil renseigné localement.
 
 Sources : [GLPI Remote Inventory 1.21](https://glpi-agent.readthedocs.io/en/1.21/tasks/remote-inventory.html), [moteur GLPI 1.21](https://github.com/glpi-project/glpi-agent/tree/1.21), [ssh2](https://github.com/mscdex/ssh2).
+
+### Planification distante — préparation 0.6.0
+
+La politique de collecte planifiée peut sélectionner les ordinateurs distants en plus de GLPI local et SNMP. Cette option exige un collecteur 0.6.0 ou ultérieur ; le champ optionnel est omis lorsqu’elle est désactivée, afin de conserver les politiques comprises par les versions précédentes. Les périmètres et profils distants existants sont réutilisés. Une nouvelle confirmation native présente les cibles exactes, le protocole, le port, le profil, le nom TLS, les créneaux et le choix de transmission. Aucun service, accès ou mot de passe n’est configuré à distance.
+
+Chaque cycle respecte les fenêtres d’autorisation et la plus lente des cadences sélectionnées. Il reprend les lots après redémarrage et récupère un accusé perdu avant toute nouvelle collecte. Un lot manuel n’est jamais transmis automatiquement. Une collecte partielle ne fait pas avancer le dernier succès ; ses nouveaux essais respectent la cadence autorisée. Un premier refus d’authentification interrompt le parcours et suspend la planification ; le profil bloqué doit être corrigé, puis la politique autorisée de nouveau localement. Les rapports réussis restent à examiner, sans suppression ni envoi après ce refus. Une modification du périmètre ou d’un profil local suspend aussi le consentement.
+
+La transmission automatique reste un choix explicite de l’administrateur confirmé sur le poste. Sinon, les rapports attendent l’examen et la transmission manuelle. L’import dans l’inventaire SI reste validé dans la console. Ce lot est en qualification ; la publication 0.5.0 existante reste manuelle pour les postes distants.

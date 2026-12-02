@@ -27,7 +27,7 @@ class TransferTests(unittest.TestCase):
         (release / 'SHA256SUMS').write_text('fixture')
         proof = root / transfer.PROOFS
         proof.mkdir(parents=True)
-        for name in ('native-qa.json', 'glpi-qa.json', 'snmp-qa.json'):
+        for name in ('native-qa.json', 'glpi-qa.json', 'snmp-qa.json', 'remote-qa.json'):
             (proof / name).write_text('{}')
         return release
 
@@ -41,9 +41,10 @@ class TransferTests(unittest.TestCase):
             self.assertEqual(len(data), manifest['archiveSize'])
             self.assertEqual(hashlib.sha256(data).hexdigest(), manifest['archiveSha256'])
             with zipfile.ZipFile(io.BytesIO(data)) as bundle:
-                self.assertEqual(len(bundle.namelist()), 6)
+                self.assertEqual(len(bundle.namelist()), 7)
                 self.assertIn(transfer.PREFIX + 'qualification.json', bundle.namelist())
                 self.assertIn(transfer.PROOFS + 'snmp-qa.json', bundle.namelist())
+                self.assertIn(transfer.PROOFS + 'remote-qa.json', bundle.namelist())
             self.assertFalse((release / 'windows-delivery.zip').exists())
 
     def test_refuses_changed_installer(self):

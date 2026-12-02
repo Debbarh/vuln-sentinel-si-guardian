@@ -11,17 +11,17 @@ export class RemoteDiscovery {
  constructor(engine,worker,{clock=Date.now,mandate=fetchRemoteMandate}={}){Object.assign(this,{engine,worker,clock,mandate});this.running=false;this.progress=null;this.controller=null;}
  stop(){this.controller?.abort();}
  async authority(){const r=await this.engine.record();return this.mandate(r.identity,this.engine.http,this.clock,this.engine.monotonic);}
- async step(expected,{consent=false,signal}={}){
-  if(consent!==true)fail('collection_consent');if(this.running)fail('collector_locked');this.running=true;this.controller=new AbortController();
+ async step(expected,{consent=false,signal,authorize,scheduled,cycle=null}={}){
+  if(consent!==true)fail('collection_consent');if(scheduled&&(typeof authorize!=='function'||!cycle||scheduled.cycle!==cycle||scheduled.job!=='remote'))fail('collection_consent');if(this.running)fail('collector_locked');this.running=true;this.controller=new AbortController();
   const cancel=()=>this.controller?.abort();signal?.addEventListener('abort',cancel,{once:true});if(signal?.aborted)cancel();
   const files=[];let size=0;
   try{
    const initial=await this.engine.store.exclusive(async()=>{const r=await this.engine.record();if(r.pending)fail('pending_batch_exists');return r;}),fingerprint=hash(expected);
    if(initial.remoteRun?.blockedProfile)fail('remote_auth');
    if(expected.summary(this.clock(),this.engine.monotonic(),initial.remoteProfiles).status!=='ready')fail('mandate_required');
-   const fresh=async target=>{if(this.controller.signal.aborted)fail('collection_cancelled');const m=await this.authority();if(m.value.revision!==expected.value.revision||hash(m)!==fingerprint)fail('mandate_changed');m.authoriseTarget(target,this.clock(),this.engine.monotonic(),initial.remoteProfiles);return m;};
+   const fresh=async target=>{if(this.controller.signal.aborted)fail('collection_cancelled');await authorize?.();const m=await this.authority();if(m.value.revision!==expected.value.revision||hash(m)!==fingerprint)fail('mandate_changed');m.authoriseTarget(target,this.clock(),this.engine.monotonic(),initial.remoteProfiles);return m;};
    const old=initial.remoteRun;
-   let run=old&&old.hash===fingerprint&&old.revision===expected.value.revision&&old.index<expected.targets.length?structuredClone(old):{hash:fingerprint,revision:expected.value.revision,index:0,total:expected.targets.length,successes:0,failures:0,errors:[],completedAt:null};
+   let run=old&&old.hash===fingerprint&&old.revision===expected.value.revision&&(old.cycle??null)===cycle&&old.index<expected.targets.length?structuredClone(old):{hash:fingerprint,revision:expected.value.revision,cycle,index:0,total:expected.targets.length,successes:0,failures:0,errors:[],completedAt:null};
    for(let index=run.index;index<expected.targets.length;index++){
     const target=expected.targets[index];await fresh(target);this.progress={...run};
     const profile=initial.remoteProfiles.find(p=>p.name===target.credential_ref&&p.protocol===target.protocol);if(!profile)fail('credentials_invalid');
@@ -45,7 +45,7 @@ export class RemoteDiscovery {
     if(files.length===50)break;
    }
    if(run.index===expected.targets.length)run.completedAt=this.clock();
-   if(files.length)return await this.engine.prepareRemote(files,run);
+   if(files.length)return await this.engine.prepareRemote(files,run,scheduled);
    await this.save(run);return this.engine.state();
   }finally{signal?.removeEventListener('abort',cancel);files.forEach(b=>b.fill(0));this.running=false;this.controller=null;this.progress=null;}
  }

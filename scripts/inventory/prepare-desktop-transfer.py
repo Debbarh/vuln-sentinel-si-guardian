@@ -40,7 +40,7 @@ def prepare(root=ROOT, chunk_size=192 * 1024 * 1024, source_run=None):
     output.mkdir()  # Refuse stale parts from a previous build.
     archive = release / 'windows-delivery.zip'
     files = [PREFIX + name, PREFIX + 'qualification.json', PREFIX + 'SHA256SUMS']
-    files += [PROOFS + name for name in ('native-qa.json', 'glpi-qa.json', 'snmp-qa.json')]
+    files += [PROOFS + name for name in ('native-qa.json', 'glpi-qa.json', 'snmp-qa.json', 'remote-qa.json')]
     with zipfile.ZipFile(archive, 'w', compression=zipfile.ZIP_STORED) as bundle:
         for name in files:
             file = root / name

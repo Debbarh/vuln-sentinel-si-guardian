@@ -103,8 +103,8 @@
   },
   "shared/automation-policy.ts": {
     "source": "src/features/veille/inventory/automation-policy.ts",
-    "sourceSha256": "20c9b38194135510d1bea1bc712a39ea14c593cc31853ffb4dc5011afe2c0ff2",
-    "sha256": "418f54a4233d98b27b2b94eb3b49f75fe9ce51045db58f4d762534ac645bfe44"
+    "sourceSha256": "0539e302a93e9934521be7665d7d19925d3ed1b6797f56cf5fa77a9cd1c8aae5",
+    "sha256": "e494ea83cc2657068e8af3f22cd0602cc7595ba7b894c7e25eb432e1ac40db17"
   },
   "shared/remote-policy.ts": {
     "source": "src/features/veille/inventory/remote-policy.ts",
